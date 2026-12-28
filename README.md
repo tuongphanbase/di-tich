@@ -6,25 +6,26 @@ Trang: https://tuongphanbase.github.io/di-tich/
 
 ## Dữ liệu lấy từ đâu
 
-Trang không gọi Wikidata. Workflow `Build heritage data` chạy mỗi tháng (02:17 sáng ngày 3, giờ Việt Nam), và khi đổi mã trong `tools/`. Mỗi lần chạy gọi Wikidata Query Service đúng 2 lần, có ghi User-Agent của dự án:
+Trang không gọi Wikidata hay Wikipedia. Workflow `Build heritage data` chạy mỗi tháng (02:17 sáng ngày 3, giờ Việt Nam), và khi đổi mã trong `tools/`. Mỗi lần chạy gọi khoảng 8 lần, có ghi User-Agent của dự án, nghỉ 1 giây giữa các lần gọi Wikipedia:
 
-1. Tìm các danh hiệu di sản (thuộc tính P1435) đang gắn cho địa điểm ở Việt Nam, rồi chọn những danh hiệu có tên "di tích quốc gia" hoặc "di tích quốc gia đặc biệt" (bỏ bảo vật quốc gia, vườn quốc gia, di tích cấp tỉnh, di sản thế giới). Danh hiệu đã chọn được ghi trong `data/di-tich.json` mục `designations`.
-2. Lấy mọi địa điểm mang các danh hiệu đó (bỏ khẳng định đã bị đánh dấu sai hoặc có ngày kết thúc), kèm tên, toạ độ, năm, các cấp hành chính, ảnh và bài Wikipedia tiếng Việt.
+1. **Wikidata:** tìm các danh hiệu di sản (P1435) đang gắn cho địa điểm ở Việt Nam, chọn những danh hiệu có tên "di tích quốc gia" hoặc "di tích quốc gia đặc biệt" (bỏ bảo vật quốc gia, vườn quốc gia, di tích cấp tỉnh, di sản thế giới), rồi lấy mọi địa điểm ở Việt Nam mang các danh hiệu đó (bỏ khẳng định bị đánh dấu sai hoặc có ngày kết thúc).
+2. **Wikipedia tiếng Việt:** đọc các bài trong thể loại "Di tích quốc gia đặc biệt" và "Di tích quốc gia Việt Nam" (kèm thể loại con một bậc), lấy toạ độ và ảnh của bài, rồi hỏi Wikidata thêm một lần để lấy năm, tỉnh cho các bài đó.
 
-Lỗi thì dừng, không gọi lại. Nếu số di tích ít hơn 60% bản cũ thì không ghi đè.
+Hai nguồn được gộp theo mã Wikidata, cấp cao hơn thắng. Danh hiệu và thể loại đã dùng được ghi trong `data/di-tich.json` (mục `designations`, `categories`). Lỗi thì dừng, không gọi lại. Nếu số di tích ít hơn 60% bản cũ thì không ghi đè.
 
 | Phần | Nguồn | Giấy phép |
 |---|---|---|
 | Danh sách, cấp xếp hạng, toạ độ, năm, tỉnh | Wikidata | CC0 |
+| Bài thuộc thể loại di tích, toạ độ trong bài | Wikipedia tiếng Việt | CC BY-SA 4.0 |
 | Ảnh | Wikimedia Commons | theo từng ảnh |
 | Nền bản đồ | OpenStreetMap | ODbL |
 
 ## Phần nào chưa kiểm
 
-- **Cấp xếp hạng không có nguồn:** khi khẳng định trên Wikidata không kèm nguồn, trang ghi "chưa kiểm". Bộ lọc "Có nguồn" chỉ hiện chỗ có nguồn.
+- **Cấp xếp hạng:** chỉ chỗ mà khẳng định trên Wikidata có kèm nguồn mới không ghi "chưa kiểm". Bài chỉ nằm trong thể loại Wikipedia, hay khẳng định Wikidata không có nguồn, đều ghi "chưa kiểm" vì chưa đối chiếu với quyết định xếp hạng. Bộ lọc "Có nguồn" chỉ hiện chỗ có nguồn.
 - **Tỉnh:** dò theo tên các cấp hành chính (tối đa 4 bậc) trên Wikidata, đổi tên tỉnh cũ sang tỉnh mới theo bảng trong `lib.js`. Nếu chỉ đoán được từ cấp ngay trên, hoặc các bậc cho ra hai tỉnh khác nhau, trang ghi "tỉnh chưa kiểm".
 - **Thời kỳ:** tính từ năm sớm nhất trong các thuộc tính năm khởi dựng (P571), thời điểm (P585), bắt đầu (P580). Đó có thể là năm dựng lần đầu hay năm sự kiện, không phải năm xếp hạng.
-- Wikidata chưa đủ toàn bộ danh sách của Bộ Văn hóa, Thể thao và Du lịch, nên số di tích trên trang thấp hơn thực tế. Không có dữ liệu nào được biên tập tay trong repo này.
+- Wikidata và Wikipedia chưa đủ toàn bộ danh sách của Bộ Văn hóa, Thể thao và Du lịch, nên số di tích trên trang thấp hơn thực tế. Không có dữ liệu nào được biên tập tay trong repo này.
 
 ## Chạy và kiểm thử
 
@@ -34,6 +35,6 @@ Không cần build. Mở qua máy chủ tĩnh bất kỳ, ví dụ `python3 -m h
 npm test
 ```
 
-Kiểm thử dùng `node:test`, không cần cài gói. Dựng dữ liệu tay: `npm run build-data` (gọi Wikidata 2 lần).
+Kiểm thử dùng `node:test`, không cần cài gói. Dựng dữ liệu tay: `npm run build-data` (khoảng 8 lời gọi).
 
 Trang liên quan: [Tên đường kể chuyện](https://tuongphanbase.github.io/ten-duong/), [Bản đồ chữ Nôm](https://tuongphanbase.github.io/ban-do-chu-nom/).

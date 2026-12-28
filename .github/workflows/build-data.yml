@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test test/*.test.js
+      - run: node --test test/lib.test.js test/static.test.js test/queries.test.js
       - run: node tools/build-data.mjs
       - run: node --test test/*.test.js
       - name: Commit data

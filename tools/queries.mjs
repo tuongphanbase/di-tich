@@ -18,21 +18,7 @@ export const DESIGNATIONS_QUERY = `${PREFIX}SELECT ?d ?vi ?en (COUNT(DISTINCT ?i
 }
 GROUP BY ?d ?vi ?en`;
 
-// Mọi địa điểm mang một trong các danh hiệu đã chọn. Tỉnh được dò bằng tên các cấp hành chính
-// bên trên (tối đa 4 bậc P131); trang chỉ giữ những tên trùng danh sách tỉnh, thành.
-export function sitesQuery(ids) {
-  const values = ids.map((id) => `wd:${id}`).join(' ');
-  return `${PREFIX}SELECT ?item ?d (SAMPLE(?nv) AS ?nameVi) (SAMPLE(?ne) AS ?nameEn) (SAMPLE(?c) AS ?coord)
-  (MIN(?yr) AS ?year) (GROUP_CONCAT(DISTINCT ?upLabel; separator="|") AS ?provs)
-  (GROUP_CONCAT(DISTINCT ?adminLabel; separator="|") AS ?admins)
-  (SAMPLE(?im) AS ?img) (SAMPLE(?art) AS ?article) (SAMPLE(?dv) AS ?descVi)
-  (COUNT(?ref) > 0 AS ?hasRef)
-WHERE {
-  VALUES ?d { ${values} }
-  ?item p:P1435 ?st . ?st ps:P1435 ?d .
-  FILTER NOT EXISTS { ?st wikibase:rank wikibase:DeprecatedRank }
-  FILTER NOT EXISTS { ?st pq:P582 ?ended }
-  OPTIONAL { ?st prov:wasDerivedFrom ?ref }
+const DETAILS = `
   OPTIONAL { ?item rdfs:label ?nv . FILTER(LANG(?nv) = "vi") }
   OPTIONAL { ?item rdfs:label ?ne . FILTER(LANG(?ne) = "en") }
   OPTIONAL { ?item schema:description ?dv . FILTER(LANG(?dv) = "vi") }
@@ -41,7 +27,35 @@ WHERE {
   OPTIONAL { ?item wdt:P131 ?admin . ?admin rdfs:label ?adminLabel . FILTER(LANG(?adminLabel) = "vi") }
   OPTIONAL { ?item wdt:P131/wdt:P131?/wdt:P131?/wdt:P131? ?up . ?up rdfs:label ?upLabel . FILTER(LANG(?upLabel) = "vi") }
   OPTIONAL { ?item wdt:P18 ?im }
-  OPTIONAL { ?art schema:about ?item ; schema:isPartOf <https://vi.wikipedia.org/> }
+  OPTIONAL { ?art schema:about ?item ; schema:isPartOf <https://vi.wikipedia.org/> }`;
+
+const SELECT = `(SAMPLE(?nv) AS ?nameVi) (SAMPLE(?ne) AS ?nameEn) (SAMPLE(?c) AS ?coord)
+  (MIN(?yr) AS ?year) (GROUP_CONCAT(DISTINCT ?upLabel; separator="|") AS ?provs)
+  (GROUP_CONCAT(DISTINCT ?adminLabel; separator="|") AS ?admins)
+  (SAMPLE(?im) AS ?img) (SAMPLE(?art) AS ?article) (SAMPLE(?dv) AS ?descVi)`;
+
+// Mọi địa điểm ở Việt Nam mang một trong các danh hiệu đã chọn. Tỉnh được dò bằng tên các cấp hành chính
+// bên trên (tối đa 4 bậc P131); chỉ giữ những tên trùng danh sách tỉnh, thành.
+export function sitesQuery(ids) {
+  const values = ids.map((id) => `wd:${id}`).join(' ');
+  return `${PREFIX}SELECT ?item ?d ${SELECT}
+  (COUNT(?ref) > 0 AS ?hasRef)
+WHERE {
+  VALUES ?d { ${values} }
+  ?item wdt:P17 wd:Q881 ; p:P1435 ?st . ?st ps:P1435 ?d .
+  FILTER NOT EXISTS { ?st wikibase:rank wikibase:DeprecatedRank }
+  FILTER NOT EXISTS { ?st pq:P582 ?ended }
+  OPTIONAL { ?st prov:wasDerivedFrom ?ref }${DETAILS}
 }
 GROUP BY ?item ?d`;
+}
+
+// Chi tiết (toạ độ, năm, tỉnh, ảnh) cho các mục Wikidata của bài Wikipedia nằm trong thể loại di tích quốc gia.
+export function itemsQuery(qids) {
+  const values = qids.map((id) => `wd:${id}`).join(' ');
+  return `${PREFIX}SELECT ?item ${SELECT}
+WHERE {
+  VALUES ?item { ${values} }${DETAILS}
+}
+GROUP BY ?item`;
 }

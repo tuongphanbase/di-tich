@@ -13,7 +13,8 @@ test('dữ liệu dựng sẵn đúng dạng (nếu đã có)', async (t) => {
   const pds = new Set(PERIODS.map(([k]) => k).concat('unk'));
   const ids = new Set();
   for (const s of data.sites) {
-    assert.match(s.id, /^Q\d+$/);
+    assert.match(s.id, /^(Q\d+|wp:.+)$/);
+    assert.ok(Array.isArray(s.via) && s.via.length > 0);
     assert.ok(!ids.has(s.id), `trùng ${s.id}`); ids.add(s.id);
     assert.ok(s.n && typeof s.n === 'string');
     assert.ok(s.r === 'db' || s.r === 'qg');

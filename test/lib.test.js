@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   fold, esc, normProvince, PROVINCES, periodOf, periodLabel, pickDesignations, parsePoint, buildSites,
-  filterSites, encodeState, decodeState, detailHtml, counts,
+  filterSites, encodeState, decodeState, detailHtml, counts, wikiSites, mergeSites, sourceNote,
 } from '../lib.js';
 import { DESIG_ROWS, ROWS } from './fixture.js';
 
@@ -104,4 +104,28 @@ test('thẻ chi tiết thoát ký tự và ghi chưa kiểm', () => {
   assert.ok(vm.includes('Bản đồ chữ Nôm'));
   assert.ok(!vm.includes('class="tag warn"'));
   assert.equal(esc(`"'&`), '&quot;&#39;&amp;');
+});
+
+test('bài Wikipedia trong thể loại thành di tích, gộp với Wikidata', () => {
+  const wd = buildSites(ROWS, pickDesignations(DESIG_ROWS));
+  const details = buildSites([{ item: { value: 'http://www.wikidata.org/entity/Q7' }, year: { value: '1428' }, provs: { value: 'Thanh Hóa' } }],
+    null, () => 'qg', 'wp');
+  const wp = wikiSites([
+    { title: 'Lam Kinh', qid: 'Q7', lat: 19.9, lon: 105.4, rank: 'db', img: 'Lam Kinh.jpg' },
+    { title: 'Đình Đình Bảng', qid: 'Q2', rank: 'qg' },
+    { title: 'Không mã', rank: 'qg', lat: 48, lon: 2 },
+  ], details);
+  const all = mergeSites(wd, wp);
+  const by = Object.fromEntries(all.map((s) => [s.id, s]));
+  assert.equal(by.Q7.r, 'db');
+  assert.equal(by.Q7.p, 'Thanh Hóa');
+  assert.equal(by.Q7.pd, 'le');
+  assert.equal(by.Q7.lat, 19.9);
+  assert.equal(by.Q7.img, 'Lam Kinh.jpg');
+  assert.deepEqual(by.Q2.via, ['wd', 'wp']);
+  assert.equal(by.Q2.lat, 21.11, 'giữ toạ độ Wikidata');
+  assert.equal(by['wp:Không mã'].lat, undefined, 'toạ độ ngoài Việt Nam bị bỏ');
+  assert.ok(!detailHtml(by['wp:Không mã']).includes('wikidata.org'));
+  assert.match(sourceNote(by.Q2), /Wikidata, chưa có dẫn nguồn; thể loại trên Wikipedia/);
+  assert.equal(all.length, wd.length + 2);
 });

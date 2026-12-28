@@ -107,13 +107,16 @@ const wikiTitle = (uri) => {
   return m ? decodeURIComponent(m[1]).replace(/_/g, ' ') : '';
 };
 
-// Gộp các dòng kết quả SPARQL (đã GROUP BY ?item ?d) thành danh sách di tích.
-export function buildSites(bindings, designations) {
+// Gộp các dòng kết quả SPARQL (đã GROUP BY) thành danh sách di tích.
+// rankOf(b) trả về 'db' | 'qg' cho mỗi dòng, hoặc rỗng để bỏ dòng đó.
+// Mặc định rankOf đọc cột ?d theo bảng designations (Map id danh hiệu -> cấp).
+export function buildSites(bindings, designations, rankOf, via = 'wd') {
   const v = (b, k) => (b[k] ? b[k].value : '');
+  rankOf = rankOf || ((b) => designations.get(qid(v(b, 'd'))));
   const byId = new Map();
   for (const b of bindings) {
     const id = qid(v(b, 'item'));
-    const rank = designations.get(qid(v(b, 'd')));
+    const rank = rankOf(b, id);
     if (!id || !rank) continue;
     let s = byId.get(id);
     if (!s) {
@@ -139,7 +142,7 @@ export function buildSites(bindings, designations) {
     const distinct = new Set(fromChain.map((x) => x.p));
     let hit = fromChain[0], pc = fromChain.length > 0 && distinct.size === 1;
     if (!hit) { hit = fromAdmin[0]; pc = false; }
-    const rec = { id: s.id, n: s.n, r: s.r };
+    const rec = { id: s.id, n: s.n, r: s.r, via: [via] };
     if (s.ll) { rec.lat = s.ll[0]; rec.lon = s.ll[1]; }
     rec.p = hit ? hit.p : '';
     if (hit && hit.old) rec.po = hit.old;
@@ -154,8 +157,46 @@ export function buildSites(bindings, designations) {
     if (s.d) rec.d = s.d;
     out.push(rec);
   }
-  out.sort((a, b) => a.n.localeCompare(b.n, 'vi'));
+  return sortSites(out);
+}
+
+export const sortSites = (list) => list.sort((a, b) => a.n.localeCompare(b.n, 'vi'));
+
+// Bài Wikipedia tiếng Việt trong thể loại di tích quốc gia.
+// pages: [{ title, qid, lat, lon, rank, img }]; details: kết quả buildSites cho các qid đó (có thể thiếu).
+export function wikiSites(pages, details) {
+  const byId = new Map(details.map((d) => [d.id, d]));
+  const out = [];
+  for (const pg of pages) {
+    const d = pg.qid ? byId.get(pg.qid) : null;
+    const pt = pg.lat !== undefined ? parsePoint(`Point(${pg.lon} ${pg.lat})`) : null;
+    const rec = d ? { ...d, r: pg.rank === 'db' || d.r === 'db' ? 'db' : 'qg', via: ['wp'] }
+      : { id: pg.qid || `wp:${pg.title}`, n: pg.title, r: pg.rank, via: ['wp'], p: '', pc: false, pd: 'unk', src: false };
+    if (pt) { rec.lat = pt[0]; rec.lon = pt[1]; }
+    else if (pg.lat !== undefined) { delete rec.lat; delete rec.lon; }
+    rec.w = pg.title;
+    if (!rec.img && pg.img) rec.img = pg.img;
+    out.push(rec);
+  }
   return out;
+}
+
+// Gộp hai nguồn theo mã mục; cấp cao hơn thắng, giữ toạ độ và chi tiết có sẵn.
+export function mergeSites(...lists) {
+  const byId = new Map();
+  for (const list of lists) {
+    for (const s of list) {
+      const o = byId.get(s.id);
+      if (!o) { byId.set(s.id, { ...s, via: [...s.via] }); continue; }
+      if (s.r === 'db') o.r = 'db';
+      o.src = o.src || s.src;
+      for (const x of s.via) if (!o.via.includes(x)) o.via.push(x);
+      for (const k of ['lat', 'lon', 'w', 'img', 'd', 'a', 'y', 'po']) if (o[k] === undefined && s[k] !== undefined) o[k] = s[k];
+      if (!o.p && s.p) { o.p = s.p; o.pc = s.pc; }
+      if (o.pd === 'unk') o.pd = periodOf(o.y);
+    }
+  }
+  return sortSites([...byId.values()]);
 }
 
 export function filterSites(sites, f = {}) {
@@ -200,6 +241,14 @@ export function decodeState(hash) {
 const commonsThumb = (file, w = 360) =>
   `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.replace(/ /g, '_'))}?width=${w}`;
 
+export function sourceNote(s) {
+  const via = s.via || ['wd'];
+  const bits = [];
+  if (via.includes('wd')) bits.push(s.src ? 'Wikidata, có dẫn nguồn' : 'Wikidata, chưa có dẫn nguồn');
+  if (via.includes('wp')) bits.push('thể loại trên Wikipedia tiếng Việt');
+  return `Cấp xếp hạng theo: ${bits.join('; ')}.${s.src ? '' : ' Chưa kiểm với văn bản xếp hạng.'}`;
+}
+
 export function detailHtml(s) {
   const tag = (t, cls = '') => `<span class="tag ${cls}">${esc(t)}</span>`;
   const parts = [`<h2>${esc(s.n)}</h2>`, `<p>${tag(RANKS[s.r], s.r)}${s.src ? '' : tag('chưa kiểm', 'warn')}</p>`];
@@ -211,11 +260,11 @@ export function detailHtml(s) {
   if (s.a) parts.push(`<dt>Nơi</dt><dd>${esc(s.a)}</dd>`);
   parts.push(`<dt>Năm</dt><dd>${s.y !== undefined ? `${s.y < 0 ? `${-s.y} TCN` : esc(s.y)} · ${esc(periodLabel(s.pd))}` : 'Chưa rõ'}</dd>`, '</dl>');
   if (s.img) parts.push(`<img class="thumb" loading="lazy" alt="" src="${esc(commonsThumb(s.img))}">`);
-  const links = [`<a href="https://www.wikidata.org/wiki/${esc(s.id)}" target="_blank" rel="noopener">Wikidata</a>`];
+  const links = /^Q\d+$/.test(s.id) ? [`<a href="https://www.wikidata.org/wiki/${esc(s.id)}" target="_blank" rel="noopener">Wikidata</a>`] : [];
   if (s.w) links.push(`<a href="https://vi.wikipedia.org/wiki/${esc(encodeURIComponent(s.w.replace(/ /g, '_')))}" target="_blank" rel="noopener">Wikipedia</a>`);
   if (s.lat !== undefined) links.push(`<a href="https://www.openstreetmap.org/?mlat=${s.lat}&amp;mlon=${s.lon}#map=17/${s.lat}/${s.lon}" target="_blank" rel="noopener">OpenStreetMap</a>`);
   if (s.p === 'Hà Nội') links.push('<a href="https://tuongphanbase.github.io/ban-do-chu-nom/" target="_blank" rel="noopener">Bản đồ chữ Nôm</a>');
   parts.push(`<p class="links">${links.join(' · ')}</p>`);
-  if (!s.src) parts.push('<p class="note">Wikidata chưa ghi nguồn cho cấp di tích này, nên còn chưa kiểm.</p>');
+  parts.push(`<p class="note">${esc(sourceNote(s))}</p>`);
   return parts.join('');
 }

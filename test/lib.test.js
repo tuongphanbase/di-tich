@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   fold, esc, normProvince, PROVINCES, periodOf, periodLabel, pickDesignations, parsePoint, buildSites,
-  filterSites, encodeState, decodeState, detailHtml, counts, wikiSites, mergeSites, sourceNote, categoryInfo,
+  filterSites, isTopicPage, encodeState, decodeState, detailHtml, counts, wikiSites, mergeSites, sourceNote, categoryInfo,
 } from '../lib.js';
 import { DESIG_ROWS, ROWS } from './fixture.js';
 
@@ -154,4 +154,14 @@ test('bài Wikipedia không có tỉnh, năm thì lấy từ thể loại và gh
   assert.equal(s.pd, 'le');
   assert.equal(s.pdc, true);
   assert.ok(detailHtml(s).includes('đoán từ thể loại'));
+});
+
+test('bỏ bài chung trong thể loại (danh sách, loại công trình)', () => {
+  for (const t of ['Danh sách Di tích quốc gia Việt Nam', 'Di tích Việt Nam', 'Di tích quốc gia đặc biệt (Việt Nam)', 'Di tích về thời Đinh', 'Đình'])
+    assert.ok(isTopicPage(t), t);
+  for (const t of ['Đình Tây Đằng', 'Di tích khảo cổ Gò Cây Thị', 'Chùa Dâu', 'ATK2', 'Cổ Loa'])
+    assert.ok(!isTopicPage(t), t);
+  assert.ok(isTopicPage('Gì đó', 'bài viết danh sách Wikimedia'));
+  const out = wikiSites([{ title: 'Đình', qid: 'Q9', rank: 'db' }, { title: 'Chùa Dâu', rank: 'qg' }], []);
+  assert.deepEqual(out.map((s) => s.n), ['Chùa Dâu']);
 });

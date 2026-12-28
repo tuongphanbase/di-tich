@@ -199,6 +199,11 @@ export function buildSites(bindings, designations, rankOf, via = 'wd') {
 
 export const sortSites = (list) => list.sort((a, b) => a.n.localeCompare(b.n, 'vi'));
 
+// Bài chung trong thể loại (danh sách, bài về một loại công trình), không phải một di tích.
+const TOPIC_TITLES = /^(Danh sách |Di tích (Việt Nam|quốc gia|về thời )|(Đình|Chùa|Đền|Miếu|Lăng|Phủ|Nhà thờ|Di tích)$)/i;
+export const isTopicPage = (title, desc = '') =>
+  TOPIC_TITLES.test(String(title || '').trim()) || /danh sách Wikimedia/i.test(desc || '');
+
 // Bài Wikipedia tiếng Việt trong thể loại di tích quốc gia.
 // pages: [{ title, qid, lat, lon, rank, img }]; details: kết quả buildSites cho các qid đó (có thể thiếu).
 export function wikiSites(pages, details) {
@@ -206,6 +211,7 @@ export function wikiSites(pages, details) {
   const out = [];
   for (const pg of pages) {
     const d = pg.qid ? byId.get(pg.qid) : null;
+    if (isTopicPage(pg.title, d && d.d)) continue;
     const pt = pg.lat !== undefined ? parsePoint(`Point(${pg.lon} ${pg.lat})`) : null;
     const rec = d ? { ...d, r: pg.rank === 'db' || d.r === 'db' ? 'db' : 'qg', via: ['wp'] }
       : { id: pg.qid || `wp:${pg.title}`, n: pg.title, r: pg.rank, via: ['wp'], p: '', pc: false, pd: 'unk', src: false };

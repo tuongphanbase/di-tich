@@ -23,3 +23,12 @@ test('dữ liệu dựng sẵn đúng dạng (nếu đã có)', async (t) => {
     if (s.lat !== undefined) assert.ok(s.lat > 7 && s.lat < 24.5 && s.lon > 101 && s.lon < 118);
   }
 });
+
+test('dữ liệu không có bài chung (danh sách, loại công trình)', async (t) => {
+  let data;
+  try { data = JSON.parse(await readFile(new URL('../data/di-tich.json', import.meta.url), 'utf8')); }
+  catch (e) { if (e.code === 'ENOENT') return t.skip('chưa dựng dữ liệu'); throw e; }
+  const { isTopicPage } = await import('../lib.js');
+  const bad = data.sites.filter((s) => isTopicPage(s.n, s.d) || (s.w && isTopicPage(s.w)));
+  assert.deepEqual(bad.map((s) => s.n), []);
+});

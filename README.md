@@ -24,6 +24,7 @@ Hai nguồn được gộp theo mã Wikidata, cấp cao hơn thắng. Danh hiệ
 
 - **Cấp xếp hạng:** chỉ chỗ mà khẳng định trên Wikidata có kèm nguồn mới không ghi "chưa kiểm". Bài chỉ nằm trong thể loại Wikipedia, hay khẳng định Wikidata không có nguồn, đều ghi "chưa kiểm" vì chưa đối chiếu với quyết định xếp hạng. Bộ lọc "Có nguồn" chỉ hiện chỗ có nguồn.
 - **Tỉnh:** dò theo tên các cấp hành chính (tối đa 4 bậc) trên Wikidata, đổi tên tỉnh cũ sang tỉnh mới theo bảng trong `lib.js`. Nếu chỉ đoán được từ cấp ngay trên, hoặc các bậc cho ra hai tỉnh khác nhau, trang ghi "tỉnh chưa kiểm".
+- **Đoán từ thể loại:** khi Wikidata không cho tỉnh hay năm, bản dựng đọc tên các thể loại của bài Wikipedia (ví dụ "Chùa tại Bắc Giang", "Kiến trúc thời Lý", "Công trình xây dựng thế kỷ 15") để đoán tỉnh và thời kỳ. Chỗ đoán như vậy ghi "tỉnh chưa kiểm" hay "đoán từ thể loại".
 - **Thời kỳ:** tính từ năm sớm nhất trong các thuộc tính năm khởi dựng (P571), thời điểm (P585), bắt đầu (P580). Đó có thể là năm dựng lần đầu hay năm sự kiện, không phải năm xếp hạng.
 - Wikidata và Wikipedia chưa đủ toàn bộ danh sách của Bộ Văn hóa, Thể thao và Du lịch, nên số di tích trên trang thấp hơn thực tế. Không có dữ liệu nào được biên tập tay trong repo này.
 

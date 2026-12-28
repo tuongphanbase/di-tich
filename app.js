@@ -1,6 +1,6 @@
 import {
   PROVINCES, PERIODS, PERIOD_UNKNOWN, RANKS, esc, filterSites, counts, encodeState, decodeState, detailHtml,
-} from './lib.js?v=2';
+} from './lib.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const LIST_MAX = 300;

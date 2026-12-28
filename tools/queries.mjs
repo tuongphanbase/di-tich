@@ -24,8 +24,8 @@ const DETAILS = `
   OPTIONAL { ?item schema:description ?dv . FILTER(LANG(?dv) = "vi") }
   OPTIONAL { ?item wdt:P625 ?c }
   OPTIONAL { ?item wdt:P571|wdt:P585|wdt:P580 ?t . BIND(YEAR(?t) AS ?yr) }
-  OPTIONAL { ?item wdt:P131 ?admin . ?admin rdfs:label ?adminLabel . FILTER(LANG(?adminLabel) = "vi") }
-  OPTIONAL { ?item wdt:P131/wdt:P131?/wdt:P131?/wdt:P131? ?up . ?up rdfs:label ?upLabel . FILTER(LANG(?upLabel) = "vi") }
+  OPTIONAL { ?item wdt:P131 ?admin . ?admin rdfs:label ?adminLabel . FILTER(LANG(?adminLabel) IN ("vi", "en")) }
+  OPTIONAL { ?item wdt:P131/wdt:P131?/wdt:P131?/wdt:P131? ?up . ?up rdfs:label ?upLabel . FILTER(LANG(?upLabel) IN ("vi", "en")) }
   OPTIONAL { ?item wdt:P18 ?im }
   OPTIONAL { ?art schema:about ?item ; schema:isPartOf <https://vi.wikipedia.org/> }`;
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   fold, esc, normProvince, PROVINCES, periodOf, periodLabel, pickDesignations, parsePoint, buildSites,
-  filterSites, encodeState, decodeState, detailHtml, counts, wikiSites, mergeSites, sourceNote,
+  filterSites, encodeState, decodeState, detailHtml, counts, wikiSites, mergeSites, sourceNote, categoryInfo,
 } from '../lib.js';
 import { DESIG_ROWS, ROWS } from './fixture.js';
 
@@ -128,4 +128,30 @@ test('bài Wikipedia trong thể loại thành di tích, gộp với Wikidata', 
   assert.ok(!detailHtml(by['wp:Không mã']).includes('wikidata.org'));
   assert.match(sourceNote(by.Q2), /Wikidata, chưa có dẫn nguồn; thể loại trên Wikipedia/);
   assert.equal(all.length, wd.length + 2);
+});
+
+test('đoán tỉnh và thời kỳ từ thể loại', () => {
+  let c = categoryInfo(['Thể loại:Chùa tại Bắc Giang', 'Thể loại:Chùa thời Lý', 'Thể loại:Di tích quốc gia Việt Nam']);
+  assert.deepEqual(c.prov, { p: 'Bắc Ninh', old: 'Bắc Giang' });
+  assert.equal(c.pd, 'ly');
+  c = categoryInfo(['Thể loại:Công trình xây dựng thế kỷ 15', 'Thể loại:Lạng Sơn']);
+  assert.equal(c.prov.p, 'Lạng Sơn');
+  assert.equal(c.year, 1450);
+  assert.equal(c.pd, 'le');
+  c = categoryInfo(['Thể loại:Khởi đầu năm 1802']);
+  assert.equal(c.year, 1802);
+  assert.equal(categoryInfo(['Thể loại:Kiến trúc thế kỷ XI']).year, 1050);
+  assert.equal(categoryInfo(['Thể loại:Di tích về Hồ Chí Minh']).prov, null, 'tên người không phải tỉnh');
+  assert.equal(categoryInfo(['Thể loại:Nhà Hồ Chí Minh']).pd, null);
+  assert.equal(categoryInfo(['Thể loại:Quận 1, Thành phố Hồ Chí Minh']).prov.p, 'TP. Hồ Chí Minh');
+  assert.equal(categoryInfo([]).prov, null);
+});
+
+test('bài Wikipedia không có tỉnh, năm thì lấy từ thể loại và ghi chưa kiểm', () => {
+  const [s] = wikiSites([{ title: 'Ải Chi Lăng', rank: 'qg', cats: ['Thể loại:Lạng Sơn', 'Thể loại:Di tích thời Lê sơ'] }], []);
+  assert.equal(s.p, 'Lạng Sơn');
+  assert.equal(s.pc, false);
+  assert.equal(s.pd, 'le');
+  assert.equal(s.pdc, true);
+  assert.ok(detailHtml(s).includes('đoán từ thể loại'));
 });

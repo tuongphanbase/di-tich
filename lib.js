@@ -46,6 +46,43 @@ export function normProvince(name) {
   return PROV_INDEX.get(provKey(name)) || null;
 }
 
+// Đoán tỉnh và thời kỳ từ tên các thể loại của một bài Wikipedia. Kết quả luôn là "chưa kiểm".
+const PROV_NAMES = PROVINCES.flatMap(([now, olds]) => [now, ...olds])
+  .filter((n) => n !== 'TP. Hồ Chí Minh')
+  .map((n) => [` ${fold(n)} `, normProvince(n)])
+  .concat([[' thanh pho ho chi minh ', normProvince('Hồ Chí Minh')], [' sai gon ', normProvince('Hồ Chí Minh')]])
+  .sort((a, b) => b[0].length - a[0].length);
+const ROMAN = { I: 1, V: 5, X: 10, L: 50 };
+const roman = (r) => [...r].reduce((t, c, i, a) => (ROMAN[c] < (ROMAN[a[i + 1]] || 0) ? t - ROMAN[c] : t + ROMAN[c]), 0);
+const DYN = [['tien le', 'nd'], ['dinh', 'nd'], ['ngo', 'nd'], ['ly', 'ly'], ['tran', 'tr'], ['ho', 'tr'], ['hau le', 'le'], ['le so', 'le'], ['le trung hung', 'le'], ['le', 'le'],
+  ['mac', 'le'], ['tay son', 'tson'], ['nguyen', 'ng'], ['phap thuoc', 'pt'], ['bac thuoc', 'bt']];
+
+export function categoryInfo(cats) {
+  const votes = new Map();
+  let year = null, pdk = null;
+  for (const c of cats || []) {
+    const t = ` ${fold(String(c).replace(/^Thể loại:/, '')).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ')} `;
+    for (const [name, hit] of PROV_NAMES) {
+      if (t.includes(name)) { votes.set(hit.p, (votes.get(hit.p) || { n: 0, hit })); votes.get(hit.p).n++; break; }
+    }
+    const raw = String(c);
+    let m = raw.match(/thế kỷ (\d{1,2}|[IVXL]+)( TCN)?/i);
+    if (m) {
+      const cen = /^\d+$/.test(m[1]) ? Number(m[1]) : roman(m[1].toUpperCase());
+      const y = m[2] ? -(cen * 100 - 50) : (cen - 1) * 100 + 50;
+      if (year === null || y < year) year = y;
+    }
+    m = raw.match(/(?:năm|Khởi đầu năm|xây dựng năm|thành lập năm)\s+(\d{3,4})\b/i);
+    if (m) { const y = Number(m[1]); if (year === null || y < year) year = y; }
+    const tt = fold(raw);
+    m = tt.match(/(?:thoi|trieu dai) (tien le|hau le|le so|le trung hung|tay son|phap thuoc|bac thuoc|dinh|ngo|ly|tran|ho|le|mac|nguyen)\b/);
+    if (m && !pdk) pdk = DYN.find(([k]) => k === m[1])[1];
+  }
+  let best = null;
+  for (const v of votes.values()) if (!best || v.n > best.n) best = v;
+  return { prov: best ? best.hit : null, year, pd: pdk || (year !== null ? periodOf(year) : null) };
+}
+
 export const RANKS = { db: 'Di tích quốc gia đặc biệt', qg: 'Di tích quốc gia' };
 
 export const PERIODS = [
@@ -147,7 +184,7 @@ export function buildSites(bindings, designations, rankOf, via = 'wd') {
     rec.p = hit ? hit.p : '';
     if (hit && hit.old) rec.po = hit.old;
     rec.pc = pc;
-    const admin = [...s.admins].find((a) => !normProvince(a));
+    const admin = [...s.admins].filter((a) => !normProvince(a)).sort((x, y) => Number(/^[\x00-\x7f]*$/.test(x)) - Number(/^[\x00-\x7f]*$/.test(y)))[0];
     if (admin) rec.a = admin;
     if (s.y !== undefined) rec.y = s.y;
     rec.pd = periodOf(s.y);
@@ -176,6 +213,9 @@ export function wikiSites(pages, details) {
     else if (pg.lat !== undefined) { delete rec.lat; delete rec.lon; }
     rec.w = pg.title;
     if (!rec.img && pg.img) rec.img = pg.img;
+    const ci = categoryInfo(pg.cats);
+    if (!rec.p && ci.prov) { rec.p = ci.prov.p; rec.pc = false; if (ci.prov.old) rec.po = ci.prov.old; }
+    if (rec.pd === 'unk' && ci.pd) { rec.pd = ci.pd; rec.pdc = true; if (rec.y === undefined && ci.year !== null) { rec.y = ci.year; rec.yc = true; } }
     out.push(rec);
   }
   return out;
@@ -191,9 +231,9 @@ export function mergeSites(...lists) {
       if (s.r === 'db') o.r = 'db';
       o.src = o.src || s.src;
       for (const x of s.via) if (!o.via.includes(x)) o.via.push(x);
-      for (const k of ['lat', 'lon', 'w', 'img', 'd', 'a', 'y', 'po']) if (o[k] === undefined && s[k] !== undefined) o[k] = s[k];
-      if (!o.p && s.p) { o.p = s.p; o.pc = s.pc; }
-      if (o.pd === 'unk') o.pd = periodOf(o.y);
+      for (const k of ['lat', 'lon', 'w', 'img', 'd', 'a']) if (o[k] === undefined && s[k] !== undefined) o[k] = s[k];
+      if (!o.p && s.p) { o.p = s.p; o.pc = s.pc; if (s.po) o.po = s.po; }
+      if (o.pd === 'unk' && s.pd !== 'unk') { o.pd = s.pd; o.y = s.y; for (const k of ['pdc', 'yc']) if (s[k]) o[k] = true; }
     }
   }
   return sortSites([...byId.values()]);
@@ -258,7 +298,9 @@ export function detailHtml(s) {
     : 'Chưa rõ tỉnh';
   parts.push('<dl>', `<dt>Tỉnh, thành</dt><dd>${where}</dd>`);
   if (s.a) parts.push(`<dt>Nơi</dt><dd>${esc(s.a)}</dd>`);
-  parts.push(`<dt>Năm</dt><dd>${s.y !== undefined ? `${s.y < 0 ? `${-s.y} TCN` : esc(s.y)} · ${esc(periodLabel(s.pd))}` : 'Chưa rõ'}</dd>`, '</dl>');
+  const yr = s.y === undefined ? '' : (s.yc ? `khoảng ${s.y < 0 ? `${-s.y} TCN` : s.y}` : (s.y < 0 ? `${-s.y} TCN` : String(s.y)));
+  const when = s.pd === 'unk' ? 'Chưa rõ' : [yr, periodLabel(s.pd)].filter(Boolean).join(' · ');
+  parts.push(`<dt>Năm</dt><dd>${esc(when)}${s.pdc ? ' ' + tag('đoán từ thể loại', 'warn') : ''}</dd>`, '</dl>');
   if (s.img) parts.push(`<img class="thumb" loading="lazy" alt="" src="${esc(commonsThumb(s.img))}">`);
   const links = /^Q\d+$/.test(s.id) ? [`<a href="https://www.wikidata.org/wiki/${esc(s.id)}" target="_blank" rel="noopener">Wikidata</a>`] : [];
   if (s.w) links.push(`<a href="https://vi.wikipedia.org/wiki/${esc(encodeURIComponent(s.w.replace(/ /g, '_')))}" target="_blank" rel="noopener">Wikipedia</a>`);

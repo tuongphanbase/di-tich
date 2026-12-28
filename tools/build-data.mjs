@@ -46,14 +46,15 @@ async function wiki(params) {
 async function categoryPages(cat) {
   const pages = new Map();
   let cont = {};
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 40; i++) {
     const j = await wiki({
       generator: 'categorymembers', gcmtitle: cat, gcmnamespace: '0', gcmlimit: '500',
-      prop: 'coordinates|pageprops|pageimages', coprimary: 'primary', colimit: '500', ppprop: 'wikibase_item', piprop: 'name', pilimit: '500',
+      prop: 'coordinates|pageprops|pageimages|categories', clshow: '!hidden', cllimit: 'max', coprimary: 'primary', colimit: '500', ppprop: 'wikibase_item', piprop: 'name', pilimit: '500',
       ...cont,
     });
     for (const p of j.query?.pages || []) {
-      const o = pages.get(p.pageid) || { title: p.title };
+      const o = pages.get(p.pageid) || { title: p.title, cats: [] };
+      for (const c of p.categories || []) o.cats.push(c.title);
       if (p.pageprops?.wikibase_item) o.qid = p.pageprops.wikibase_item;
       if (p.coordinates?.[0]) { o.lat = p.coordinates[0].lat; o.lon = p.coordinates[0].lon; }
       if (p.pageimage) o.img = p.pageimage.replace(/_/g, ' ');
@@ -89,7 +90,10 @@ async function fromWikipedia() {
   const cats = [];
   for (const [cat, rank] of CATEGORIES) {
     cats.push([cat, rank]);
-    for (const sc of await subcats(cat)) cats.push([sc, /đặc biệt/i.test(sc) ? 'db' : rank]);
+    for (const sc of await subcats(cat)) {
+      // Chỉ lấy thể loại con nói về di tích; bỏ "Di sản thế giới…" vì đó không phải cấp xếp hạng trong nước.
+      if (/^Thể loại:Di tích/i.test(sc) && !cats.some(([c]) => c === sc)) cats.push([sc, /đặc biệt/i.test(sc) ? 'db' : rank]);
+    }
   }
   log('thể loại:', JSON.stringify(cats));
   const byTitle = new Map();

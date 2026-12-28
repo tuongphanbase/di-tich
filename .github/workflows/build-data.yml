@@ -1,0 +1,41 @@
+name: Build heritage data
+
+on:
+  schedule:
+    - cron: '17 19 2 * *'   # 02:17 sáng ngày 3 hằng tháng, giờ Việt Nam
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/**'
+      - '.github/workflows/build-data.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test test/*.test.js
+      - run: node tools/build-data.mjs
+      - run: node --test test/*.test.js
+      - name: Commit data
+        run: |
+          if git diff --quiet -- data/ && git ls-files --error-unmatch data/di-tich.json >/dev/null 2>&1; then
+            echo "Dữ liệu không đổi"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/di-tich.json
+          git commit -m "Cập nhật dữ liệu di tích từ Wikidata"
+          git push

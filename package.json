@@ -1,0 +1,9 @@
+{
+  "name": "di-tich",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build-data": "node tools/build-data.mjs"
+  }
+}

@@ -192,6 +192,7 @@ export function buildSites(bindings, designations, rankOf, via = 'wd') {
     if (s.w) rec.w = s.w;
     if (s.img) rec.img = s.img;
     if (s.d) rec.d = s.d;
+    if (isPersonDesc(s.d)) continue;
     out.push(rec);
   }
   return sortSites(out);
@@ -201,6 +202,10 @@ export const sortSites = (list) => list.sort((a, b) => a.n.localeCompare(b.n, 'v
 
 // Bài chung trong thể loại (danh sách, bài về một loại công trình), không phải một di tích.
 const TOPIC_TITLES = /^(Danh sách |Di tích (Việt Nam|quốc gia|về thời )|(Đình|Chùa|Đền|Miếu|Lăng|Phủ|Nhà thờ|Di tích)$)/i;
+// Mục Wikidata là một người (có khi bị gắn nhầm danh hiệu di tích): mô tả kiểu "Nhân vật lịch sử ...".
+export const isPersonDesc = (desc = '') =>
+  /^(nhân vật|nhà (thơ|văn|sử|cách mạng|nho|giáo)|vua |hoàng đế|danh tướng|tướng |chính khách|anh hùng)/i.test(String(desc || '').trim());
+
 export const isTopicPage = (title, desc = '') =>
   TOPIC_TITLES.test(String(title || '').trim()) || /danh sách Wikimedia/i.test(desc || '');
 

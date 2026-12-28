@@ -32,3 +32,11 @@ test('dữ liệu không có bài chung (danh sách, loại công trình)', asyn
   const bad = data.sites.filter((s) => isTopicPage(s.n, s.d) || (s.w && isTopicPage(s.w)));
   assert.deepEqual(bad.map((s) => s.n), []);
 });
+
+test('dữ liệu không có mục là một người', async (t) => {
+  let data;
+  try { data = JSON.parse(await readFile(new URL('../data/di-tich.json', import.meta.url), 'utf8')); }
+  catch (e) { if (e.code === 'ENOENT') return t.skip('chưa dựng dữ liệu'); throw e; }
+  const { isPersonDesc } = await import('../lib.js');
+  assert.deepEqual(data.sites.filter((s) => isPersonDesc(s.d)).map((s) => s.n), []);
+});

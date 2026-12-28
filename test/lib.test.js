@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   fold, esc, normProvince, PROVINCES, periodOf, periodLabel, pickDesignations, parsePoint, buildSites,
-  filterSites, isTopicPage, encodeState, decodeState, detailHtml, counts, wikiSites, mergeSites, sourceNote, categoryInfo,
+  filterSites, isTopicPage, isPersonDesc, encodeState, decodeState, detailHtml, counts, wikiSites, mergeSites, sourceNote, categoryInfo,
 } from '../lib.js';
 import { DESIG_ROWS, ROWS } from './fixture.js';
 
@@ -164,4 +164,15 @@ test('bỏ bài chung trong thể loại (danh sách, loại công trình)', () 
   assert.ok(isTopicPage('Gì đó', 'bài viết danh sách Wikimedia'));
   const out = wikiSites([{ title: 'Đình', qid: 'Q9', rank: 'db' }, { title: 'Chùa Dâu', rank: 'qg' }], []);
   assert.deepEqual(out.map((s) => s.n), ['Chùa Dâu']);
+});
+
+test('bỏ mục Wikidata là một người', () => {
+  assert.ok(isPersonDesc('Nhân vật lịch sử Việt Nam thời Lê, Chánh Đề Lãnh phủ Quảng Nghĩa'));
+  assert.ok(!isPersonDesc('bảo tàng tưởng niệm Quang Trung và Phong trào Tây Sơn'));
+  assert.ok(!isPersonDesc('đền thờ Trần Hưng Đạo'));
+  const out = buildSites([
+    { item: { value: 'http://www.wikidata.org/entity/Q1' }, nameVi: { value: 'Huỳnh Công Thiệu' }, descVi: { value: 'Nhân vật lịch sử Việt Nam thời Lê' } },
+    { item: { value: 'http://www.wikidata.org/entity/Q2' }, nameVi: { value: 'Đền Hùng' } },
+  ], null, () => 'qg');
+  assert.deepEqual(out.map((s) => s.id), ['Q2']);
 });

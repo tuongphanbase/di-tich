@@ -43,6 +43,7 @@ export function sitesQuery(ids) {
 WHERE {
   VALUES ?d { ${values} }
   ?item wdt:P17 wd:Q881 ; p:P1435 ?st . ?st ps:P1435 ?d .
+  FILTER NOT EXISTS { ?item wdt:P31 wd:Q5 }
   FILTER NOT EXISTS { ?st wikibase:rank wikibase:DeprecatedRank }
   FILTER NOT EXISTS { ?st pq:P582 ?ended }
   OPTIONAL { ?st prov:wasDerivedFrom ?ref }${DETAILS}
